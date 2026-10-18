@@ -3,14 +3,14 @@ author:   Yannik Höll & André Dietrich
 
 email:    labruzzler@gmail.com & andre.dietrich@ovgu.de
 
-version:  0.0.1
+version:  0.1.0
 
 language: en
 
 narrator: US English Female
 
 script:   https://cdn.jsdelivr.net/gh/liaTemplates/DigiSim/js/parser.min.js
-script:   https://tilk.github.io/digitaljs/main.js
+script:   https://cdn.jsdelivr.net/npm/digitaljs@0.14.2/dist/main.js
 
 @onload
 // create custom html element for the circuit
@@ -23,7 +23,15 @@ customElements.define('digi-sim', class extends HTMLElement {
     this.json = JSON.parse(this.textContent)
     this.textContent = ""
 
+    // optional: "router": "manhattan" draws only horizontal/vertical wires
+    // (manual vertices are ignored then); default is DigitalJS' "metro"
+    this.router = this.json.router
+    delete this.json.router
+    if (this.router === "manhattan")
+      (this.json.connectors || []).forEach(c => delete c.vertices)
+
     this.id_ = Math.random().toString(36)
+    this.tries = 0
 
     let div = document.createElement('div')
     div.id = this.id_
@@ -33,24 +41,41 @@ customElements.define('digi-sim', class extends HTMLElement {
     this.init()
   }
   init() {
-    if(!this.circuit) {
-      try {
-        this.circuit = new digitaljs.Circuit(this.json);
-        let div = document.getElementById(this.id_);
-        this.paper = this.circuit.displayOn(div);
-        this.circuit.start()
-      } catch (e) {
-        alert(e)
-        let self = this
-        setTimeout(function() {self.init()}, 100)
+    if (this.circuit) return
+    if (typeof digitaljs === "undefined") {
+      // library not loaded yet
+      if (this.tries++ < 100) setTimeout(() => this.init(), 100)
+      else this.showError("DigitalJS could not be loaded.")
+      return
+    }
+    try {
+      this.circuit = new digitaljs.Circuit(this.json);
+      let div = document.getElementById(this.id_);
+      this.paper = this.circuit.displayOn(div);
+      if (this.router === "manhattan") {
+        this.paper.model.getLinks().forEach(l => l.router({
+          name: 'manhattan',
+          args: { startDirections: ['right'], endDirections: ['left'], step: 5, padding: 10 }
+        }))
       }
+      this.circuit.start()
+    } catch (e) {
+      this.circuit = null
+      this.showError(e)
+    }
+  }
+  showError(msg) {
+    let div = document.getElementById(this.id_)
+    if (div) {
+      div.style.height = "auto"
+      div.textContent = "DigiSim: " + msg
     }
   }
   disconnectedCallback () {
     if (super.disconnectedCallback) {
       super.disconnectedCallback()
     }
-    this.circuit.stop()
+    if (this.circuit) this.circuit.stop()
   }
 });
 
@@ -123,6 +148,15 @@ Implementation of DigitalJs for Liascript
 ## `@DigiSim.evalJson`
 
 Put the JSON of your circuit into Markdown ticks and put the makro `@DigiSim.evalJson` at the first line of your markdown and the circuit will be evaluated and shown.
+
+**Wire routing:** By default DigitalJS routes wires with the `metro` router, which allows diagonal segments.
+Add `"router": "manhattan"` at the top level of the JSON to draw only horizontal and vertical wires.
+Manually defined `vertices` are ignored in this mode. Small circuits (latches, adders) usually look cleaner,
+dense circuits may get overlapping parallel wires – check each circuit.
+
+``` json @DigiSim.evalJson
+{"router":"manhattan","devices":{"s":{"label":"S","type":"Button","propagation":0,"position":{"x":0,"y":0}},"r":{"label":"R","type":"Button","propagation":0,"position":{"x":0,"y":95}},"q":{"label":"Q","type":"Lamp","propagation":0,"position":{"x":365,"y":85}},"nq":{"label":"~Q","type":"Lamp","propagation":0,"position":{"x":370,"y":10}},"nor1":{"label":"nor","type":"Nor","propagation":0,"bits":1,"position":{"x":180,"y":80}},"nor2":{"label":"nor","type":"Nor","propagation":0,"bits":1,"position":{"x":175,"y":5}}},"connectors":[{"from":{"id":"s","port":"out"},"to":{"id":"nor2","port":"in1"}},{"from":{"id":"r","port":"out"},"to":{"id":"nor1","port":"in2"}},{"from":{"id":"nor2","port":"out"},"to":{"id":"nq","port":"in"}},{"from":{"id":"nor1","port":"out"},"to":{"id":"q","port":"in"}},{"from":{"id":"nor2","port":"out"},"to":{"id":"nor1","port":"in1"}},{"from":{"id":"nor1","port":"out"},"to":{"id":"nor2","port":"in2"}}],"subcircuits":{}}
+```
 
 
 ``` json @DigiSim.evalJson
