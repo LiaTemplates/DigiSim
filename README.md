@@ -3,7 +3,7 @@ author:   Yannik Höll & André Dietrich
 
 email:    labruzzler@gmail.com & andre.dietrich@ovgu.de
 
-version:  0.1.0
+version:  0.1.1
 
 language: en
 
@@ -104,7 +104,13 @@ finalizeJSON("sr_latch");
 
 @DigiSim._evalJson
 <script>
-  document.getElementById("sim_@0").innerHTML= `<digi-sim>@1</digi-sim>`
+  // wait until the target div is rendered (fragments, slide changes, slow browsers)
+  (function draw(tries) {
+    const div = document.getElementById("sim_@0")
+    if (div) div.innerHTML = `<digi-sim>@1</digi-sim>`
+    else if (tries < 100) setTimeout(() => draw(tries + 1), 50)
+    else console.warn("DigiSim: element sim_@0 not found")
+  })(0)
   "LIA: stop"
 </script>
 
@@ -115,7 +121,11 @@ finalizeJSON("sr_latch");
 
 @DigiSim._insertCircuit_
 <script>
-  insertCircuit(`@0`, `sim_insert_@1`);
+  (function draw(tries) {
+    if (document.getElementById("sim_insert_@1")) insertCircuit(`@0`, "sim_insert_@1")
+    else if (tries < 100) setTimeout(() => draw(tries + 1), 50)
+    else console.warn("DigiSim: element sim_insert_@1 not found")
+  })(0)
   "LIA: stop"
 </script>
 
@@ -130,7 +140,11 @@ finalizeJSON("sr_latch");
 
   const rand = Math.random().toString();
   finalizeJSON(`dev_${rand}`);
-  insertCircuit(`dev_${rand}`, "sim_eval_@1");
+  (function draw(tries) {
+    if (document.getElementById("sim_eval_@1")) insertCircuit(`dev_${rand}`, "sim_eval_@1")
+    else if (tries < 100) setTimeout(() => draw(tries + 1), 50)
+    else console.warn("DigiSim: element sim_eval_@1 not found")
+  })(0);
   "LIA: stop"
 </script>
 
